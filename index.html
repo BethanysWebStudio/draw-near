@@ -1471,6 +1471,7 @@ async function signOutFlow(){
   journal=[];saved=[];persistLocal();
   store.set("dn.acct.v1",null);store.set("dn.dirty.v1",false);
   acctForm=null;repaintAcct();
+  store.set("dn.welcome.v1",false);go("today");showWelcome();
 }
 async function deleteAccountFlow(pw,msg,btn){
   if(!pw){msg.textContent="Please enter your password to confirm.";return}
@@ -1478,7 +1479,7 @@ async function deleteAccountFlow(pw,msg,btn){
   try{
     await cloud.remove(pw);
     store.set("dn.acct.v1",null);store.set("dn.dirty.v1",false);
-    acctForm=null;repaintAcct();toast("Account deleted");
+    acctForm=null;repaintAcct();store.set("dn.welcome.v1",false);go("today");showWelcome();
   }catch(e){msg.textContent=authError(e)}
   btn.disabled=false;
 }
