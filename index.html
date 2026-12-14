@@ -276,6 +276,7 @@ main{flex:1;min-height:0;position:relative}
 .wstip b{font-size:.74rem;letter-spacing:.07em;color:var(--accent)}
 .wstip p{font-size:.95rem;line-height:1.45}
 .wstip .row{gap:8px}
+.rem input[type=time]{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;font-size:1rem}
 .trsw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .trsw .seg{display:inline-grid;grid-template-columns:auto auto;padding:3px}
 .trsw .seg button{padding:4px 14px;min-height:34px;font-size:.9rem}
@@ -649,13 +650,57 @@ function renderToday(){
       h("div",{class:"row"},h("button",{class:"btn primary",type:"button",onclick:()=>go("checkin")},"Start a check-in"))),
     h("div",{class:"card stack",style:"background:var(--aqua);border-color:transparent"},
       h("div",{class:"label",text:"Never miss a day"}),
-      h("p",{text:"A new verse is here every day. Set a daily reminder on your phone so you remember to come back. Pick a time that fits, like after breakfast or before bed."}),
+      h("p",{text:"A new verse is here every day. Add a daily reminder to your phone’s calendar so you remember to come back. Pick a time that fits, like after breakfast or before bed."}),
+      remRow(),
       h("div",{class:"row"},h("button",{class:"btn",type:"button",onclick:()=>copyText("Open Draw Near and read today’s verse")},"Copy reminder text")),
       h("p",{class:"small muted",text:"Tip: from your browser’s menu you can also add this page to your phone’s home screen."})),
     tipCard(),
     h("p",{class:"small muted",text:"Scripture is from the King James Version, which is in the public domain. "+(acct.user?"Your prayers and saved verses are saved to your account.":"Your prayers and saved verses stay on this device.")}),
     h("p",{style:"font-size:.75rem;text-align:center;color:var(--muted);padding-bottom:6px",text:"Made by Bethany’s Web Studio"})
   );
+}
+
+/* ---------- daily reminder: adds a repeating calendar event with an alert ---------- */
+const remPad=n=>String(n).padStart(2,"0");
+function remTime(){const t=store.get("dn.rem.v1","08:00");return /^\d\d:\d\d$/.test(t)?t:"08:00"}
+function remDates(t){
+  const [hh,mm]=t.split(":").map(Number),now=new Date();
+  const st=new Date(now.getFullYear(),now.getMonth(),now.getDate(),hh,mm,0);
+  if(st<=now)st.setDate(st.getDate()+1);
+  const en=new Date(st.getTime()+15*60000);
+  const f=x=>x.getFullYear()+remPad(x.getMonth()+1)+remPad(x.getDate())+"T"+remPad(x.getHours())+remPad(x.getMinutes())+"00";
+  return [f(st),f(en)];
+}
+function remSite(){return /^https?:$/.test(location.protocol)?location.origin+location.pathname:""}
+function remICS(t){
+  const [a,b]=remDates(t),url=remSite();
+  return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Bethanys Web Studio//Draw Near//EN","CALSCALE:GREGORIAN","BEGIN:VEVENT",
+    "UID:drawnear-"+Date.now()+"@drawnear","DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+/,""),
+    "DTSTART:"+a,"DTEND:"+b,"RRULE:FREQ=DAILY","SUMMARY:Read today’s verse in Draw Near",
+    "DESCRIPTION:Open Draw Near and read today’s verse."+(url?"\\n"+url:""),url?"URL:"+url:null,
+    "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Read today’s verse in Draw Near","TRIGGER:PT0S","END:VALARM","END:VEVENT","END:VCALENDAR"].filter(Boolean).join("\r\n")+"\r\n";
+}
+function remDownload(t){
+  const blob=new Blob([remICS(t)],{type:"text/calendar;charset=utf-8"}),href=URL.createObjectURL(blob);
+  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  const a=h("a",{href});if(!ios)a.setAttribute("download","Draw Near daily reminder.ics");
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(href),20000);
+  toast("Opening your calendar…");
+}
+function remGoogle(t){
+  const [a,b]=remDates(t),url=remSite();
+  const q="action=TEMPLATE&text="+encodeURIComponent("Read today’s verse in Draw Near")+"&details="+encodeURIComponent("Open Draw Near and read today’s verse."+(url?"\n"+url:""))+"&dates="+a+"/"+b+"&recur="+encodeURIComponent("RRULE:FREQ=DAILY");
+  window.open("https://calendar.google.com/calendar/render?"+q,"_blank","noopener");
+}
+function remRow(){
+  const inp=h("input",{type:"time",value:remTime(),id:"rem-t"});
+  const T=()=>{const v=/^\d\d:\d\d$/.test(inp.value)?inp.value:"08:00";store.set("dn.rem.v1",v);return v};
+  inp.addEventListener("change",T);
+  return h("div",{class:"stack rem"},
+    h("div",{class:"row",style:"align-items:center"},h("label",{for:"rem-t",class:"small",text:"Remind me every day at"}),inp),
+    h("div",{class:"row"},h("button",{class:"btn primary",type:"button",onclick:()=>remDownload(T())},"Add to my calendar"),h("button",{class:"btn",type:"button",onclick:()=>remGoogle(T())},"Google Calendar")),
+    h("p",{class:"small muted",text:"This adds a repeating event with an alert to your phone’s calendar app."}));
 }
 
 /* ---------- CHECK-IN ---------- */
@@ -1263,7 +1308,7 @@ function tipCard(){
   return h("div",{class:"card stack",id:"tip-card"},
     h("div",{class:"label",text:"Say thank you"}),
     h("p",{text:"Draw Near is free, and it always will be. I built it because I believe no one should have to pay to stay close to God. If it has blessed you and you would like to support my time, you can make a donation. It is completely optional, and nothing is locked behind it."}),
-    h("div",{class:"row"},h("a",{class:"btn",href:DONATE_URL,target:"_blank",rel:"noopener noreferrer",style:"text-decoration:none;display:inline-flex;align-items:center"},"Donate")));
+    h("div",{class:"row"},h("a",{class:"btn primary",href:DONATE_URL,target:"_blank",rel:"noopener noreferrer",style:"text-decoration:none;display:inline-flex;align-items:center"},"Donate")));
 }
 
 /* ---------- welcome screen ---------- */
