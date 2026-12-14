@@ -1,0 +1,14 @@
+{
+  "name": "Draw Near",
+  "short_name": "Draw Near",
+  "description": "A free daily Bible verse, check-in, prayer journal and Bible reader.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e2ecd8",
+  "theme_color": "#356b3f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
