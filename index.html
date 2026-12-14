@@ -218,7 +218,7 @@ main{flex:1;min-height:0;position:relative}
 .b-bar .row{flex-wrap:nowrap}
 .b-bar select{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;font-size:1rem}
 .b-bar select#b-ch{flex:0 0 84px}
-.b-bar .btn{padding:6px 12px}
+.b-bar .btn{padding:6px 8px}
 #b-area{flex:1;min-height:0;overflow-y:auto;padding:16px 18px 24px}
 .read h2{font-family:var(--display);font-size:calc(1.6rem*var(--fs));font-weight:500;margin-bottom:10px}
 .read p{font-family:var(--display);font-size:calc(1.15rem*var(--fs));line-height:1.75}
@@ -235,6 +235,34 @@ main{flex:1;min-height:0;position:relative}
 .hit mark{background:var(--soft);color:inherit;border-radius:3px;padding:0 2px;font-weight:600}
 .srch{display:flex;gap:8px}
 .srch input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:9px 16px;font-size:1rem}
+.b-bar .row+.row{flex-wrap:wrap;gap:6px}
+@media(max-width:380px){.b-bar .row+.row{gap:4px}.b-bar .row+.row .btn{padding:6px 6px;font-size:.88rem}}
+.read.words .hint{margin-top:10px}
+.w{cursor:pointer;border-radius:4px}
+.w.on{background:#b4d9bd;box-shadow:0 0 0 2px #b4d9bd}
+.ws-back{position:fixed;inset:0;z-index:70;background:rgba(20,40,25,.45);display:flex;align-items:flex-end;justify-content:center}
+.ws-back[hidden]{display:none}
+.ws-sheet{background:var(--surface);width:100%;max-width:640px;max-height:84vh;border-radius:22px 22px 0 0;display:flex;flex-direction:column;box-shadow:0 -10px 34px rgba(0,0,0,.22)}
+.ws-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.ws-head .label{font-size:.72rem;letter-spacing:.08em;font-weight:700;color:var(--accent)}
+.ws-word{font-family:var(--display);font-size:1.7rem;line-height:1.15;color:var(--ink)}
+.ws-ref{font-size:.82rem;color:var(--muted);margin-top:2px}
+.ws-body{overflow-y:auto;padding:14px 18px 22px;display:flex;flex-direction:column;gap:12px}
+.ws-card{background:var(--soft);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:7px}
+.ws-card p{font-size:.98rem;line-height:1.5}
+.ws-orig{font-family:"Newsreader","SBL Hebrew","SBL Greek","Times New Roman",Georgia,serif;font-size:2.3rem;line-height:1.3;color:var(--ink)}
+.ws-tr{font-size:1.02rem;font-style:italic;color:var(--ink)}
+.ws-meta{font-size:.8rem;font-weight:700;color:var(--accent);letter-spacing:.03em}
+.ws-k{font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ws-note{font-size:.95rem;line-height:1.5;color:var(--ink)}
+.ws-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ws-chip{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;min-width:56px;color:var(--ink)}
+.ws-chip .o{font-family:"Newsreader","SBL Hebrew","SBL Greek","Times New Roman",Georgia,serif;font-size:1.3rem;line-height:1.3}
+.ws-chip .t{font-size:.7rem;color:var(--muted)}
+.ws-chip.m{border:2px solid var(--accent);background:#fff}
+.ws-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ws-chip.on .t{color:#e6f1e2}
+.ws-credit{font-size:.72rem;line-height:1.45;color:var(--muted);margin-top:4px}
 </style>
 <div class="b-bar" id="b-bar">
   <div class="row">
@@ -244,11 +272,12 @@ main{flex:1;min-height:0;position:relative}
     <select id="b-ch"></select>
   </div>
   <div class="row">
-    <button class="btn" id="b-prev" type="button" aria-label="Previous chapter">‹ Prev</button>
-    <button class="btn" id="b-next" type="button" aria-label="Next chapter">Next ›</button>
+    <button class="btn" id="b-prev" type="button" aria-label="Previous chapter">Prev</button>
+    <button class="btn" id="b-next" type="button" aria-label="Next chapter">Next</button>
     <span style="flex:1"></span>
     <button class="btn" id="b-smaller" type="button" aria-label="Smaller text">A−</button>
     <button class="btn" id="b-bigger" type="button" aria-label="Larger text">A+</button>
+    <button class="btn" id="b-words" type="button" aria-pressed="false">Words</button>
     <button class="btn" id="b-search-btn" type="button" aria-pressed="false">Search</button>
   </div>
 </div>
@@ -262,6 +291,15 @@ main{flex:1;min-height:0;position:relative}
 </div>
 </section>
 
+<div class="ws-back" id="ws" hidden>
+  <div class="ws-sheet" role="dialog" aria-modal="true" aria-labelledby="ws-word">
+    <div class="ws-head">
+      <div><div class="label">WORD STUDY</div><div class="ws-word" id="ws-word"></div><div class="ws-ref" id="ws-ref"></div></div>
+      <button class="btn" id="ws-x" type="button" aria-label="Close word study">Close</button>
+    </div>
+    <div class="ws-body" id="ws-body"></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" hidden></div>
 </main>
 
@@ -814,7 +852,7 @@ function backupCard(){
     h("div",{class:"row"},h("button",{class:"btn primary",type:"button",onclick:()=>restoreBackup(box.value)},"Restore")));
 }
 /* ---------- BIBLE ---------- */
-const B={bk:42,ch:1,sel:new Set(),hl:null,searching:false,shown:40,results:[],q:""};
+const B={bk:42,ch:1,sel:new Set(),hl:null,searching:false,words:false,shown:40,results:[],q:""};
 function openBible(book,ch,v){
   if(!BIBLE){bibleReady.then(()=>openBible(book,ch,v));return}
   const i=BIBLE.findIndex(b=>b.n===book);if(i<0)return;
@@ -846,12 +884,16 @@ function renderBible(){
   const p=h("p");
   verses.forEach((t,i)=>{
     const n=i+1;
-    const s=h("span",{class:"v"+(B.sel.has(n)?" sel":"")+(B.hl===n?" hl":""),"data-v":n,role:"button",tabindex:"0"},h("sup",{text:n}),t," ");
-    s.addEventListener("click",()=>toggleVerse(n,s));
-    s.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggleVerse(n,s)}});
+    const s=h("span",{class:"v"+(B.sel.has(n)?" sel":"")+(B.hl===n?" hl":""),"data-v":n},h("sup",{text:n}),B.words?wordSpans(t):t," ");
+    if(!B.words){
+      s.setAttribute("role","button");s.setAttribute("tabindex","0");
+      s.addEventListener("click",()=>toggleVerse(n,s));
+      s.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggleVerse(n,s)}});
+    }
     p.append(s);
   });
-  area.replaceChildren(h("div",{class:"read"},h("h2",{text:(book.n==="Psalms"?"Psalm":book.n)+" "+B.ch}),p,h("p",{class:"hint",text:"Tap a verse to select it, then copy it, save it, or write a prayer. King James Version."})));
+  $("#b-words").setAttribute("aria-pressed",String(B.words));
+  area.replaceChildren(h("div",{class:"read"+(B.words?" words":"")},h("h2",{text:(book.n==="Psalms"?"Psalm":book.n)+" "+B.ch}),p,h("p",{class:"hint",text:B.words?"Tap any word to see the Hebrew, Aramaic or Greek behind it. Turn off Words to select whole verses. King James Version.":"Tap a verse to select it, then copy it, save it, or write a prayer. Tap Words to study the original Hebrew and Greek. King James Version."}),B.words?h("p",{class:"hint",text:"Word study data: Open Scriptures (Hebrew text and tags CC BY 4.0, Strong's definitions CC BY-SA) and the public domain Byzantine Greek text."}):null));
   area.scrollTop=0;
   if(B.hl){const el=area.querySelector('[data-v="'+B.hl+'"]');if(el)el.scrollIntoView({block:"center"});B.hl=null}
   updateSel();
@@ -864,7 +906,7 @@ function selRanges(){
 }
 function updateSel(){
   const bar=$("#sel-bar");
-  if(!B.sel.size||B.searching){bar.hidden=true;return}
+  if(!B.sel.size||B.searching||B.words){bar.hidden=true;return}
   bar.hidden=false;
   $("#sel-label").textContent=selRanges().map(labelOf).join(", ");
 }
@@ -889,6 +931,167 @@ applyFs();
 $("#b-smaller").addEventListener("click",()=>{fs=Math.max(.85,+(fs-.1).toFixed(2));store.set("dn.fs.v1",fs);applyFs()});
 $("#b-bigger").addEventListener("click",()=>{fs=Math.min(1.7,+(fs+.1).toFixed(2));store.set("dn.fs.v1",fs);applyFs()});
 $("#b-search-btn").addEventListener("click",()=>{B.searching=!B.searching;B.sel.clear();renderBible()});
+/* ---------- WORD STUDY: tap a word to see the Hebrew, Aramaic or Greek behind it ---------- */
+const WS={books:{},lex:{},token:0};
+const WS_WEAK=new Set("the a an of to in and that for with by on at as it is or but unto upon from into not so if then than shall will".split(" "));
+const WS_IRR={said:"say",saith:"say",saying:"say",says:"say",spake:"speak",spoken:"speak",speaketh:"speak",gave:"give",given:"give",giveth:"give",took:"take",taken:"take",taketh:"take",came:"come",cometh:"come",went:"go",gone:"go",goeth:"go",saw:"see",seen:"see",seeth:"see",knew:"know",known:"know",knoweth:"know",brought:"bring",begat:"beget",begotten:"beget",made:"make",maketh:"make",heard:"hear",heareth:"hear",told:"tell",sent:"send",stood:"stand",sat:"sit",ate:"eat",eaten:"eat",wrote:"write",written:"write",fell:"fall",fallen:"fall",rose:"rise",risen:"rise",slain:"slay",hath:"have",had:"have",has:"have",hast:"have",was:"be",were:"be",are:"be",am:"be",been:"be",art:"be",wast:"be",wert:"be",did:"do",doth:"do",done:"do",doest:"do",bare:"bear",borne:"bear",born:"bear",thou:"you",thee:"you",thy:"your",thine:"your",ye:"you",mine:"my"};
+function wsStem(w){
+  w=String(w).toLowerCase().replace(/['’]s$/,"").replace(/[^a-z]/g,"");
+  if(WS_IRR[w])return WS_IRR[w];
+  let s=w;
+  if(s.length>5&&s.endsWith("ing"))s=s.slice(0,-3);
+  else if(s.length>4&&(s.endsWith("eth")||s.endsWith("est")))s=s.slice(0,-3);
+  else if(s.length>3&&s.endsWith("ed"))s=s.slice(0,-2);
+  else if(s.length>3&&s.endsWith("es"))s=s.slice(0,-2);
+  else if(s.length>3&&s.endsWith("s")&&!s.endsWith("ss"))s=s.slice(0,-1);
+  if(s.length>7&&s.endsWith("en"))s=s.slice(0,-2);
+  if(s.length>3&&s.endsWith("e"))s=s.slice(0,-1);
+  if(s.length>3&&/(.)\1$/.test(s))s=s.slice(0,-1);
+  return s;
+}
+function wsTokens(def){
+  return ((def||"").replace(/\[(?:idiom|phrase)\]/g," ").toLowerCase().match(/[a-z]+/g)||[]).filter(t=>t.length>1||t==="i");
+}
+function wsClean(k){
+  return (k||"").replace(/\[(?:idiom|phrase)\]/g,"").replace(/(^|\s)X(?=\s)/g," ").replace(/(^|\s)\+\s?/g," ").replace(/\s{2,}/g," ").replace(/\s+([,.;])/g,"$1").replace(/[.\s]+$/,"").trim();
+}
+const wsCap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+/* split a Strong's "KJV definition" into main translations (a) and side ones (b: in brackets or marked idiom/phrase) */
+const WS_PARSED=new Map();
+function wsParse(ent){
+  let p=WS_PARSED.get(ent);if(p)return p;
+  const a=[],b=[];
+  let def=(ent[4]||"").replace(/\([^)]*\)/g,m=>{b.push(...wsTokens(m));return" "});
+  def.split(/[,;]/).forEach(piece=>{
+    const side=/\[(?:idiom|phrase)\]|^\s*[X+]\s/.test(piece);
+    (side?b:a).push(...wsTokens(piece));
+  });
+  p={a,b,n:a.length+b.length,d:wsTokens(ent[3])};
+  WS_PARSED.set(ent,p);return p;
+}
+/* match one English word to the original words of its verse, using how the KJV translated each Strong's entry */
+function wsMatch(word,entries){
+  const lw=word.toLowerCase().replace(/['’]s$/,""),sw=wsStem(lw),scored=[];
+  entries.forEach((e,i)=>{
+    let best=0,size=999;
+    for(const ent of e.ents){
+      if(!ent)continue;
+      const p=wsParse(ent);
+      let sc=0;
+      if(p.a.includes(lw))sc=5;
+      else if(p.a.some(t=>wsStem(t)===sw))sc=4;
+      else if(p.b.includes(lw))sc=3;
+      else if(p.b.some(t=>wsStem(t)===sw))sc=2.5;
+      else if(sw.length>3&&p.d.some(t=>t.length>3&&wsStem(t)===sw))sc=1;
+      if(sc>best||(sc===best&&sc&&p.n<size)){best=sc;size=p.n}
+    }
+    if(best)scored.push({i,score:best,size});
+  });
+  if(!scored.length)return{idx:[],score:0};
+  const top=Math.max(...scored.map(s=>s.score));
+  /* among equal matches, the entry with the shortest list of KJV words is the most specific one, so it goes first */
+  const tied=scored.filter(s=>s.score===top).sort((x,y)=>x.size-y.size||x.i-y.i);
+  return{idx:tied.slice(0,4).map(s=>s.i),score:top};
+}
+async function wsJSON(path){
+  const r=await fetch(new URL("data/"+path,location.href).href);
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  return r.json();
+}
+function wsCached(store,key,path){
+  if(!store[key])store[key]=wsJSON(path).catch(e=>{delete store[key];throw e});
+  return store[key];
+}
+function wsCredit(){
+  return h("p",{class:"ws-credit",text:"Hebrew text: Open Scriptures Hebrew Bible (Westminster Leningrad Codex), word tagging CC BY 4.0. Greek text: Byzantine Majority Text (Robinson-Pierpont), public domain. Definitions: Strong's Exhaustive Concordance (public domain) as digitized by Open Scriptures, CC BY-SA. The link between an English word and an original word is an automatic best guess, so check it against a lexicon for serious study."});
+}
+function closeWord(){
+  const box=$("#ws");if(!box||box.hidden)return;
+  box.hidden=true;WS.token++;
+  $$(".w.on").forEach(x=>x.classList.remove("on"));
+}
+function wordSpans(t){
+  const f=document.createDocumentFragment(),re=/[A-Za-z]+(?:['’\-][A-Za-z]+)*/g;
+  let last=0,m;
+  while((m=re.exec(t))){
+    if(m.index>last)f.append(t.slice(last,m.index));
+    const word=m[0],w=h("span",{class:"w",role:"button",tabindex:"0"},word);
+    w.addEventListener("click",e=>{e.stopPropagation();openWord(word,+w.closest(".v").dataset.v,w)});
+    w.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();openWord(word,+w.closest(".v").dataset.v,w)}});
+    f.append(w);last=m.index+word.length;
+  }
+  if(last<t.length)f.append(t.slice(last));
+  return f;
+}
+function wsDetail(e,lang,pick){
+  const ent=e.ents.find(Boolean),num=e.nums.find((n,i)=>e.ents[i]);
+  if(!ent)return h("div",{class:"ws-card"},h("div",{class:"ws-orig",lang:lang==="H"?"he":"el",dir:lang==="H"?"rtl":"ltr",text:e.surf}),h("p",{text:"This word has no dictionary entry in the data I use."}));
+  const kind=lang==="G"?"Greek":(ent[5]?"Aramaic":"Hebrew");
+  const parts=[kind+" · "+lang+num];
+  const sub=[ent[1],ent[2]&&("“"+ent[2]+"”")].filter(Boolean).join("  ");
+  const kjv=wsClean(ent[4]);
+  return h("div",{class:"ws-card"},
+    h("div",{class:"ws-orig",lang:lang==="H"?"he":"el",dir:lang==="H"?"rtl":"ltr",text:ent[0]||e.surf}),
+    sub&&h("div",{class:"ws-tr",text:sub}),
+    h("div",{class:"ws-meta",text:parts[0]}),
+    ent[3]&&h("div",{},h("div",{class:"ws-k",text:"Meaning"}),h("p",{text:wsCap(ent[3].replace(/^[\s,;:]+/,""))})),
+    kjv&&h("div",{},h("div",{class:"ws-k",text:"How the KJV translates it"}),h("p",{text:kjv}))
+  );
+}
+function wsRender(S){
+  const body=$("#ws-body"),lang=S.lang;
+  const kids=[];
+  let lead;
+  if(S.userPicked)lead="Original word";
+  else if(S.match.idx.length)lead=(S.match.score>=2.5?"Likely match for “":"Possible match for “")+S.word+"”";
+  else if(S.weak)lead="";
+  else lead="";
+  if(!S.userPicked&&!S.match.idx.length){
+    kids.push(h("p",{class:"ws-note",text:S.weak?("Small words like “"+S.word+"” are often built into another word or aren’t in the original at all, so there isn’t one word to show. Here are all the original words in this verse. Tap one to see what it means."):("I couldn’t match “"+S.word+"” to a single original word. It may be part of a phrase. Here are all the original words in this verse. Tap one to see what it means.")}));
+  }else{
+    kids.push(h("div",{class:"ws-k",text:lead}));
+    kids.push(wsDetail(S.entries[S.pick],lang,S.pick));
+    if(!S.userPicked&&S.match.idx.length>1)kids.push(h("p",{class:"ws-note",text:S.match.idx.length+" words in this verse may fit. The outlined ones below are the candidates, so tap them to compare."}));
+  }
+  const chips=h("div",{class:"ws-chips",dir:lang==="H"?"rtl":"ltr"});
+  S.entries.forEach((e,i)=>{
+    const ent=e.ents.find(Boolean);
+    const label=lang==="G"&&ent&&ent[0]?ent[0]:e.surf;
+    const b=h("button",{type:"button",class:"ws-chip"+(S.match.idx.includes(i)&&!S.userPicked?" m":"")+(S.picked===i?" on":""),lang:lang==="H"?"he":"el","aria-pressed":String(S.picked===i)},h("span",{class:"o",text:label}),h("span",{class:"t",dir:"ltr",text:ent&&ent[1]||""}));
+    b.addEventListener("click",()=>{S.userPicked=true;S.pick=i;S.picked=i;wsRender(S);$("#ws-body").scrollTop=0});
+    chips.append(b);
+  });
+  kids.push(h("div",{class:"ws-k",text:"Every original word in this verse"}),chips,wsCredit());
+  body.replaceChildren(...kids);
+}
+async function openWord(word,verse,el){
+  const box=$("#ws"),body=$("#ws-body");
+  $$(".w.on").forEach(x=>x.classList.remove("on"));if(el)el.classList.add("on");
+  $("#ws-word").textContent=word;
+  $("#ws-ref").textContent=(BIBLE[B.bk].n==="Psalms"?"Psalm":BIBLE[B.bk].n)+" "+B.ch+":"+verse;
+  box.hidden=false;body.replaceChildren(h("p",{class:"ws-note",text:"Loading…"}));
+  $("#ws-x").focus({preventScroll:true});
+  const lang=B.bk<39?"H":"G",token=++WS.token;
+  try{
+    const [bk,lex]=await Promise.all([wsCached(WS.books,B.bk,"b"+String(B.bk+1).padStart(2,"0")+".json"),wsCached(WS.lex,lang,lang==="H"?"lex-h.json":"lex-g.json")]);
+    if(token!==WS.token)return;
+    const raw=bk[B.ch+":"+verse];
+    if(!raw||!raw.length){body.replaceChildren(h("p",{class:"ws-note",text:"I don’t have original-language words for this verse."}),wsCredit());return}
+    const entries=raw.map(r=>({surf:r[0],nums:r.slice(1),ents:r.slice(1).map(n=>lex[n]||null)}));
+    const weak=WS_WEAK.has(word.toLowerCase().replace(/['’]s$/,""));
+    const match=weak?{idx:[],score:0}:wsMatch(word,entries);
+    const S={word,lang,entries,match,weak,userPicked:false,pick:match.idx[0]||0,picked:match.idx.length?match.idx[0]:-1};
+    wsRender(S);body.scrollTop=0;
+  }catch(err){
+    if(token!==WS.token)return;
+    body.replaceChildren(h("p",{class:"ws-note",text:"I couldn’t load the Hebrew and Greek data. Word study works on the full Draw Near website, and it needs an internet connection the first time you open each book."}),wsCredit());
+  }
+}
+$("#ws-x").addEventListener("click",closeWord);
+$("#ws").addEventListener("click",e=>{if(e.target.id==="ws")closeWord()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeWord()});
+$("#b-words").addEventListener("click",()=>{B.words=!B.words;B.sel.clear();B.searching=false;closeWord();renderBible()});
+
 
 function findBookByQuery(q){
   const n=q.toLowerCase().replace(/[.\s]/g,"");if(n.length<2)return -1;
