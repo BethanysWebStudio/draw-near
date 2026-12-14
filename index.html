@@ -133,6 +133,7 @@ main{flex:1;min-height:0;position:relative}
 </g>
 </svg>
   <div><div class="brand">Draw Near</div><div class="tag" id="tagline">Free. No account. Nothing leaves your device.</div></div>
+  <button class="acct-btn" id="acct-btn" type="button" hidden></button>
 </header>
 
 <main id="main">
@@ -276,6 +277,14 @@ main{flex:1;min-height:0;position:relative}
 .wstip b{font-size:.74rem;letter-spacing:.07em;color:var(--accent)}
 .wstip p{font-size:.95rem;line-height:1.45}
 .wstip .row{gap:8px}
+.acct-btn{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--surface);color:var(--accent);font-weight:600;font-size:.85rem;border-radius:999px;min-height:36px;padding:6px 12px;display:inline-flex;align-items:center;gap:6px}
+.acct-btn .av{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;display:inline-grid;place-items:center;font-size:.8rem;text-transform:uppercase}
+.top>div{min-width:0}
+.welcome .authform{text-align:left}
+.welcome .authform .row{flex-direction:column}
+.welcome .authbox{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 15px;text-align:left;display:flex;flex-direction:column;gap:4px}
+.linkbtn{border:0;background:none;color:var(--accent);font-weight:600;text-decoration:underline;font-size:.98rem;min-height:40px;padding:6px 10px;align-self:center}
+.welcome .linkbtn{width:auto}
 .rem input[type=time]{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;font-size:1rem}
 .trsw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .trsw .seg{display:inline-grid;grid-template-columns:auto auto;padding:3px}
@@ -447,7 +456,7 @@ function confirmBox(message,okLabel){
     const cancel=h("button",{class:"btn",type:"button",onclick:()=>done(false)},"Cancel");
     const scrim=h("div",{class:"scrim",role:"dialog","aria-modal":"true","aria-label":message},
       h("div",{class:"modal"},h("p",{text:message}),h("div",{class:"row"},cancel,h("button",{class:"btn danger",type:"button",onclick:()=>done(true)},okLabel))));
-    $("#main").append(scrim);cancel.focus();
+    (authEl||$("#main")).append(scrim);cancel.focus();
   });
 }
 
@@ -1323,7 +1332,7 @@ function showWelcome(){
   const logo=h("div",{class:"wlogo","aria-hidden":"true"});
   const src=document.querySelector("header.top svg");
   if(src)logo.append(src.cloneNode(true));
-  const pick=(form)=>{closeWelcome();if(form){acctForm=form;go("journal");if(route==="journal")renderJournal()}};
+  const pick=(form)=>{closeWelcome();if(form)openAuth(form)};
   const kids=[logo,h("h1",{text:"Welcome to Draw Near"}),
     h("p",{class:"wsub",text:"A free place to read the Bible, pray, and stay close to God. A new verse every day, no ads, no cost."})];
   if(withAccounts){
@@ -1409,13 +1418,14 @@ addEventListener("online",()=>{if(acct.user&&store.get("dn.dirty.v1",false))push
 function repaintAcct(){
   const t=document.getElementById("tagline");
   if(t)t.textContent=acct.user?"Free. Signed in and saved.":acct.status==="ready"?"Free. Accounts are optional.":"Free. No account. Nothing leaves your device.";
+  paintAcctBtn();
   if(route==="journal"&&!jDraft)renderJournal();
   else if(route==="today")renderToday();
 }
 async function onAuth(user){
   const mine=++authRun;
   if(!user){acct.user=null;acct.sync="";repaintAcct();showWelcome();return}
-  closeWelcome();
+  closeWelcome();closeAuth();
   acct.user={uid:user.uid,email:user.email||""};
   acct.sync="saving";
   try{
@@ -1459,7 +1469,7 @@ async function doAuth(kind,email,pw,msg,btn){
     if(kind==="signup")await cloud.signUp(email,pw);
     else if(kind==="signin")await cloud.signIn(email,pw);
     else{await cloud.reset(email);msg.textContent="If that email has an account, a reset link is on its way. Check your inbox and spam folder.";btn.disabled=false;return}
-    acctForm=null;repaintAcct();
+    closeAuth();acctForm=null;repaintAcct();
     toast(kind==="signup"?"Account created":"Signed in");
   }catch(e){msg.textContent=authError(e)}
   btn.disabled=false;
@@ -1470,7 +1480,7 @@ async function signOutFlow(){
   try{await cloud.signOut()}catch(e){toast(authError(e));return}
   journal=[];saved=[];persistLocal();
   store.set("dn.acct.v1",null);store.set("dn.dirty.v1",false);
-  acctForm=null;repaintAcct();
+  closeAuth();acctForm=null;repaintAcct();
   store.set("dn.welcome.v1",false);go("today");showWelcome();
 }
 async function deleteAccountFlow(pw,msg,btn){
@@ -1479,17 +1489,17 @@ async function deleteAccountFlow(pw,msg,btn){
   try{
     await cloud.remove(pw);
     store.set("dn.acct.v1",null);store.set("dn.dirty.v1",false);
-    acctForm=null;repaintAcct();store.set("dn.welcome.v1",false);go("today");showWelcome();
+    closeAuth();acctForm=null;repaintAcct();store.set("dn.welcome.v1",false);go("today");showWelcome();
   }catch(e){msg.textContent=authError(e)}
   btn.disabled=false;
 }
-function acctFormEl(kind){
+function acctFormEl(kind,page){
   const email=h("input",{id:"acct-email",type:"email",autocomplete:"email",inputmode:"email",maxlength:"120"});
   const pw=h("input",{id:"acct-pw",type:"password",autocomplete:kind==="signup"?"new-password":"current-password",maxlength:"128"});
   const msg=h("p",{class:"small",id:"acct-msg",role:"status"});
   const label={signup:"Create account",signin:"Sign in",reset:"Send reset email",delete:"Delete my account"}[kind];
   const btn=h("button",{class:kind==="delete"?"btn danger":"btn primary",type:"submit"},label);
-  const cancel=h("button",{class:"btn",type:"button",onclick:()=>{acctForm=null;renderJournal()}},"Cancel");
+  const cancel=h("button",{class:"btn",type:"button",onclick:()=>{if(page)openAuth("account");else{acctForm=null;renderJournal()}}},"Cancel");
   const fields=[];
   if(kind!=="delete")fields.push(h("div",{class:"field"},h("label",{for:"acct-email",text:"Email"}),email));
   if(kind!=="reset")fields.push(h("div",{class:"field"},h("label",{for:"acct-pw",text:kind==="signup"?"Choose a password (6 or more characters)":"Password"}),pw));
@@ -1500,29 +1510,72 @@ function acctFormEl(kind){
     ev.preventDefault();
     if(kind==="delete")deleteAccountFlow(pw.value,msg,btn);
     else doAuth(kind,email.value,pw.value,msg,btn);
-  }},extra,fields,msg,h("div",{class:"row"},btn,cancel));
-  if(kind==="signin")form.insertBefore(h("button",{class:"btn",type:"button",style:"align-self:flex-start",onclick:()=>{acctForm="reset";renderJournal()}},"Forgot password?"),msg);
+  }},extra,fields,msg,h("div",{class:"row"},btn,(page&&kind!=="delete")?null:cancel));
+  if(kind==="signin")form.insertBefore(h("button",{class:"btn",type:"button",style:"align-self:flex-start",onclick:()=>{if(page)openAuth("reset");else{acctForm="reset";renderJournal()}}},"Forgot password?"),msg);
   return form;
 }
+/* ---------- sign in / account page (full screen, opened from the welcome screen, the header, or the Journal) ---------- */
+let authEl=null,authMode=null;
+function closeAuth(){if(authEl){authEl.remove();authEl=null}authMode=null}
+function openAuth(mode){
+  if(acct.status!=="ready"){toast("Accounts aren’t available right now.");return}
+  authMode=mode;paintAuth();
+}
+function paintAuth(){
+  const mode=authMode;if(!mode)return;
+  const logo=h("div",{class:"wlogo","aria-hidden":"true"});
+  const src=document.querySelector("header.top svg");if(src)logo.append(src.cloneNode(true));
+  const T={signin:["Sign in","Welcome back. Sign in to see your saved prayers and verses."],
+    signup:["Create your free account","A free account keeps your prayers and saved verses safe, and lets you use them on any phone. It is always free."],
+    reset:["Reset your password","Enter your email and a link to choose a new password will be sent to you."],
+    account:["Your account",""],delete:["Delete account",""]}[mode];
+  const kids=[logo,h("h1",{text:T[0]})];
+  if(T[1])kids.push(h("p",{class:"wsub",text:T[1]}));
+  if(mode==="account"){
+    kids.push(h("div",{class:"authbox"},h("p",{class:"small",text:"Signed in as "+(acct.user?acct.user.email:"")}),h("p",{class:"small muted",id:"acct-sync",text:syncText()})),
+      h("button",{class:"btn",type:"button",onclick:signOutFlow},"Sign out"),
+      h("button",{class:"btn danger",type:"button",onclick:()=>openAuth("delete")},"Delete account"),
+      h("button",{class:"linkbtn",type:"button",onclick:closeAuth},"Close"));
+  }else{
+    kids.push(h("div",{class:"authform"},acctFormEl(mode,true)));
+    if(mode==="signin")kids.push(h("button",{class:"linkbtn",type:"button",onclick:()=>openAuth("signup")},"New here? Create a free account"));
+    else if(mode==="signup")kids.push(h("button",{class:"linkbtn",type:"button",onclick:()=>openAuth("signin")},"Already have an account? Sign in"));
+    else if(mode==="reset")kids.push(h("button",{class:"linkbtn",type:"button",onclick:()=>openAuth("signin")},"Back to sign in"));
+    if(mode!=="delete"){
+      kids.push(h("button",{class:"linkbtn",type:"button",id:"w-guest2",onclick:closeAuth},"Continue as guest"),
+        h("p",{class:"small muted",text:"As a guest, your prayers and saved verses stay only on this device and are erased if you clear your browsing data."}));
+    }
+  }
+  kids.push(h("p",{class:"wfoot",text:"Made by Bethany’s Web Studio"}));
+  if(!authEl){authEl=h("div",{class:"welcome auth",role:"dialog","aria-modal":"true","aria-label":"Account"});document.body.append(authEl)}
+  authEl.replaceChildren(h("div",{class:"inner"},kids));
+  authEl.scrollTop=0;
+  const f=authEl.querySelector("input");if(f)f.focus({preventScroll:true});
+}
+function paintAcctBtn(){
+  const b=document.getElementById("acct-btn");if(!b)return;
+  if(acct.status!=="ready"){b.hidden=true;return}
+  b.hidden=false;
+  if(acct.user){
+    b.replaceChildren(h("span",{class:"av","aria-hidden":"true",text:(acct.user.email||"?").charAt(0)}),"Account");
+    b.setAttribute("aria-label","Your account");
+  }else{
+    b.replaceChildren("Sign in");
+    b.setAttribute("aria-label","Sign in or create an account");
+  }
+}
+document.getElementById("acct-btn").addEventListener("click",()=>openAuth(acct.user?"account":"signin"));
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&authEl&&!authEl.querySelector(".scrim"))closeAuth()});
 function acctCard(){
   if(acct.status==="off"||acct.status==="loading")return null;
   if(acct.status==="error")return h("div",{class:"card stack"},h("p",{class:"small",text:"Accounts aren’t available right now. Your journal still works on this device."}));
-  if(acct.user){
-    return h("div",{class:"card stack",id:"acct-card"},
-      h("div",{class:"label",text:"Your account"}),
-      h("p",{class:"small",text:"Signed in as "+acct.user.email}),
-      h("p",{class:"small muted",id:"acct-sync",text:syncText()}),
-      acctForm==="delete"?acctFormEl("delete"):h("div",{class:"row"},
-        h("button",{class:"btn",type:"button",onclick:signOutFlow},"Sign out"),
-        h("button",{class:"btn danger",type:"button",onclick:()=>{acctForm="delete";renderJournal()}},"Delete account")));
-  }
-  if(acctForm==="delete")acctForm=null;
+  if(acct.user)return h("p",{class:"small muted",id:"acct-sync",text:syncText()});
   return h("div",{class:"card stack",id:"acct-card"},
     h("div",{class:"label",text:"Keep your journal safe"}),
-    acctForm?null:h("p",{class:"small",text:"Make a free account to save your prayers and verses online. You can use them on any phone and keep them even if you clear your browser."}),
-    acctForm?acctFormEl(acctForm):h("div",{class:"row"},
-      h("button",{class:"btn primary",type:"button",onclick:()=>{acctForm="signup";renderJournal()}},"Create free account"),
-      h("button",{class:"btn",type:"button",onclick:()=>{acctForm="signin";renderJournal()}},"Sign in")));
+    h("p",{class:"small",text:"Make a free account to save your prayers and verses online. You can use them on any phone and keep them even if you clear your browser."}),
+    h("div",{class:"row"},
+      h("button",{class:"btn primary",type:"button",onclick:()=>openAuth("signup")},"Create free account"),
+      h("button",{class:"btn",type:"button",onclick:()=>openAuth("signin")},"Sign in")));
 }
 async function initCloud(){
   if(!FIREBASE_CONFIG)return;
