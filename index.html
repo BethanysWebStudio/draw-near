@@ -263,6 +263,10 @@ main{flex:1;min-height:0;position:relative}
 .ws-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .ws-chip.on .t{color:#e6f1e2}
 .ws-credit{font-size:.72rem;line-height:1.45;color:var(--muted);margin-top:4px}
+.wstip{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
+.wstip b{font-size:.74rem;letter-spacing:.07em;color:var(--accent)}
+.wstip p{font-size:.95rem;line-height:1.45}
+.wstip .row{gap:8px}
 </style>
 <div class="b-bar" id="b-bar">
   <div class="row">
@@ -893,7 +897,7 @@ function renderBible(){
     p.append(s);
   });
   $("#b-words").setAttribute("aria-pressed",String(B.words));
-  area.replaceChildren(h("div",{class:"read"+(B.words?" words":"")},h("h2",{text:(book.n==="Psalms"?"Psalm":book.n)+" "+B.ch}),p,h("p",{class:"hint",text:B.words?"Tap any word to see the Hebrew, Aramaic or Greek behind it. Turn off Words to select whole verses. King James Version.":"Tap a verse to select it, then copy it, save it, or write a prayer. Tap Words to study the original Hebrew and Greek. King James Version."}),B.words?h("p",{class:"hint",text:"Word study data: Open Scriptures (Hebrew text and tags CC BY 4.0, Strong's definitions CC BY-SA) and the public domain Byzantine Greek text."}):null));
+  area.replaceChildren(...[wsTip(),h("div",{class:"read"+(B.words?" words":"")},h("h2",{text:(book.n==="Psalms"?"Psalm":book.n)+" "+B.ch}),p,h("p",{class:"hint",text:B.words?"Tap any word to see the Hebrew, Aramaic or Greek behind it. Turn off Words to select whole verses. King James Version.":"Tap a verse to select it, then copy it, save it, or write a prayer. Tap Words to study the original Hebrew and Greek. King James Version."}),B.words?h("p",{class:"hint",text:"Word study data: Open Scriptures (Hebrew text and tags CC BY 4.0, Strong's definitions CC BY-SA) and the public domain Byzantine Greek text."}):null)].filter(Boolean));
   area.scrollTop=0;
   if(B.hl){const el=area.querySelector('[data-v="'+B.hl+'"]');if(el)el.scrollIntoView({block:"center"});B.hl=null}
   updateSel();
@@ -935,6 +939,16 @@ $("#b-search-btn").addEventListener("click",()=>{B.searching=!B.searching;B.sel.
 const WS={books:{},lex:{},token:0};
 const WS_WEAK=new Set("the a an of to in and that for with by on at as it is or but unto upon from into not so if then than shall will".split(" "));
 const WS_IRR={said:"say",saith:"say",saying:"say",says:"say",spake:"speak",spoken:"speak",speaketh:"speak",gave:"give",given:"give",giveth:"give",took:"take",taken:"take",taketh:"take",came:"come",cometh:"come",went:"go",gone:"go",goeth:"go",saw:"see",seen:"see",seeth:"see",knew:"know",known:"know",knoweth:"know",brought:"bring",begat:"beget",begotten:"beget",made:"make",maketh:"make",heard:"hear",heareth:"hear",told:"tell",sent:"send",stood:"stand",sat:"sit",ate:"eat",eaten:"eat",wrote:"write",written:"write",fell:"fall",fallen:"fall",rose:"rise",risen:"rise",slain:"slay",hath:"have",had:"have",has:"have",hast:"have",was:"be",were:"be",are:"be",am:"be",been:"be",art:"be",wast:"be",wert:"be",did:"do",doth:"do",done:"do",doest:"do",bare:"bear",borne:"bear",born:"bear",thou:"you",thee:"you",thy:"your",thine:"your",ye:"you",mine:"my"};
+function wsTip(){
+  if(B.words||store.get("dn.wstip.v1",false))return null;
+  const done=()=>store.set("dn.wstip.v1",true);
+  return h("div",{class:"wstip"},
+    h("b",{text:"NEW: STUDY THE ORIGINAL WORDS"}),
+    h("p",{text:"Tap Words at the top, then tap any word to see the Hebrew, Aramaic or Greek it was written in, and what it means."}),
+    h("div",{class:"row"},
+      h("button",{class:"btn primary",type:"button",text:"Try it",onclick:()=>{done();B.words=true;B.sel.clear();renderBible()}}),
+      h("button",{class:"btn",type:"button",text:"Got it",onclick:()=>{done();renderBible()}})));
+}
 function wsStem(w){
   w=String(w).toLowerCase().replace(/['’]s$/,"").replace(/[^a-z]/g,"");
   if(WS_IRR[w])return WS_IRR[w];
