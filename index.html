@@ -1060,7 +1060,7 @@ function trSwitch(){
 try{if(store.get("dn.tr.v1","KJV")==="BSB")loadBSB().then(()=>{TR="BSB";rerenderTR()}).catch(()=>{})}catch(e){}
 function needKJV(){if(TR==="BSB"){TR="KJV";store.set("dn.tr.v1","KJV");toast("Word study uses the King James Version, so I switched to it.")}}
 /* ---------- WORD STUDY: tap a word to see the Hebrew, Aramaic or Greek behind it ---------- */
-const WS={books:{},lex:{},bdb:{},dod:{},token:0};
+const WS={books:{},lex:{},bdb:{},dod:{},abs:{},token:0};
 const WS_WEAK=new Set("the a an of to in and that for with by on at as it is or but unto upon from into not so if then than shall will".split(" "));
 const WS_IRR={said:"say",saith:"say",saying:"say",says:"say",spake:"speak",spoken:"speak",speaketh:"speak",gave:"give",given:"give",giveth:"give",took:"take",taken:"take",taketh:"take",came:"come",cometh:"come",went:"go",gone:"go",goeth:"go",saw:"see",seen:"see",seeth:"see",knew:"know",known:"know",knoweth:"know",brought:"bring",begat:"beget",begotten:"beget",made:"make",maketh:"make",heard:"hear",heareth:"hear",told:"tell",sent:"send",stood:"stand",sat:"sit",ate:"eat",eaten:"eat",wrote:"write",written:"write",fell:"fall",fallen:"fall",rose:"rise",risen:"rise",slain:"slay",hath:"have",had:"have",has:"have",hast:"have",was:"be",were:"be",are:"be",am:"be",been:"be",art:"be",wast:"be",wert:"be",did:"do",doth:"do",done:"do",doest:"do",bare:"bear",borne:"bear",born:"bear",thou:"you",thee:"you",thy:"your",thine:"your",ye:"you",mine:"my"};
 function wsTip(){
@@ -1141,7 +1141,7 @@ function wsCached(store,key,path){
   return store[key];
 }
 function wsCredit(){
-  return h("p",{class:"ws-credit",text:"Hebrew text: Open Scriptures Hebrew Bible (Westminster Leningrad Codex), word tagging CC BY 4.0. Greek text: Byzantine Majority Text (Robinson-Pierpont), public domain. Definitions: Strong's Exhaustive Concordance (public domain) as digitized by Open Scriptures, CC BY-SA. Fuller Hebrew entries: Brown-Driver-Briggs lexicon (public domain), from the Open Scriptures Hebrew Lexicon, CC BY 4.0. Fuller Greek entries: Dodson's Greek lexicon, public domain. The link between an English word and an original word is an automatic best guess, so check it against a lexicon for serious study."});
+  return h("p",{class:"ws-credit",text:"Hebrew text: Open Scriptures Hebrew Bible (Westminster Leningrad Codex), word tagging CC BY 4.0. Greek text: Byzantine Majority Text (Robinson-Pierpont), public domain. Definitions: Strong's Exhaustive Concordance (public domain) as digitized by Open Scriptures, CC BY-SA. Fuller Hebrew entries: Brown-Driver-Briggs lexicon (public domain), from the Open Scriptures Hebrew Lexicon, CC BY 4.0. Fuller Greek entries: Abbott-Smith's Manual Greek Lexicon of the New Testament (1922) and Dodson's Greek lexicon, both public domain. The link between an English word and an original word is an automatic best guess, so check it against a lexicon for serious study."});
 }
 function closeWord(){
   const box=$("#ws");if(!box||box.hidden)return;
@@ -1186,11 +1186,37 @@ async function wsFuller(lang,num,box){
     }
   }catch(err){box.textContent="I couldn’t load this entry. Check your connection and try again."}
 }
-function wsMoreBox(lang,num){
-  const det=h("details",{class:"ws-more"},h("summary",{text:lang==="G"?"More from Dodson’s Greek lexicon":"Fuller dictionary entry (Brown-Driver-Briggs)"}));
+async function wsAbbott(num,box){
+  box.textContent="Loading…";
+  try{
+    const k=Math.floor(num/1500),c=await wsCached(WS.abs,k,"abbott-smith-"+k+".json"),arr=c[String(num)];
+    if(!arr||!arr.length){box.textContent="There is no extra entry for this word.";return}
+    const out=[];
+    arr.forEach(en=>{
+      if(arr.length>1)out.push(h("div",{class:"ws-ent",text:en[0]}));
+      if(en[2])out.push(h("div",{class:"ws-s muted",text:en[2]}));
+      en[3].forEach(r=>{
+        out.push(h("div",{class:"ws-s",style:"margin-left:"+(r[0]*14)+"px"},r[1]?h("b",{text:r[1]}):null,r[2]));
+      });
+      if(en[4])out.push(h("div",{class:"ws-s muted",style:"margin-top:6px",text:en[4]}));
+    });
+    out.push(h("p",{class:"ws-credit",text:"From Abbott-Smith’s Manual Greek Lexicon of the New Testament (1922), public domain. Verse abbreviations are as in the original (Mt = Matthew, Jo = John, Ro = Romans, and so on)."}));
+    box.replaceChildren(...out);
+  }catch(err){box.textContent="I couldn’t load this entry. Check your connection and try again."}
+}
+function wsDet(title,fn,open){
+  const det=h("details",{class:"ws-more"},h("summary",{text:title}));
   const box=h("div",{class:"bd"});det.append(box);
-  det.addEventListener("toggle",()=>{if(det.open&&!det.dataset.l){det.dataset.l="1";wsFuller(lang,num,box)}});
+  const go=()=>{if(!det.dataset.l){det.dataset.l="1";fn(box)}};
+  det.addEventListener("toggle",()=>{if(det.open)go()});
+  if(open){det.open=true;go()}
   return det;
+}
+function wsMoreBox(lang,num){
+  if(lang==="G")return [
+    wsDet("All meanings (Abbott-Smith’s Greek lexicon)",b=>wsAbbott(num,b),true),
+    wsDet("More from Dodson’s Greek lexicon",b=>wsFuller("G",num,b),false)];
+  return wsDet("All meanings (Brown-Driver-Briggs)",b=>wsFuller("H",num,b),true);
 }
 function wsDetail(e,lang,pick){
   const ent=e.ents.find(Boolean),num=e.nums.find((n,i)=>e.ents[i]);
