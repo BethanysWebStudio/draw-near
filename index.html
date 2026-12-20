@@ -286,6 +286,10 @@ main{flex:1;min-height:0;position:relative}
 .welcome .authform{text-align:left}
 .welcome .authform .row{flex-direction:column}
 .welcome .authbox{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 15px;text-align:left;display:flex;flex-direction:column;gap:4px}
+.acctrows{text-align:left}
+.arow{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.arow .ak{font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);flex:none}
+.arow .av2{font-size:.96rem;text-align:right;overflow-wrap:anywhere}
 .linkbtn.forgot{align-self:flex-end;min-height:34px;padding:2px 4px;font-size:.92rem}
 .namebox{display:flex;flex-direction:column;gap:8px;text-align:left;width:100%}
 .linkbtn{border:0;background:none;color:var(--accent);font-weight:600;text-decoration:underline;font-size:.98rem;min-height:40px;padding:6px 10px;align-self:center}
@@ -1556,7 +1560,7 @@ async function changeFlow(kind,v,msg,btn){
   }
   btn.disabled=true;
   try{
-    if(kind==="password"){await cloud.changePassword(v.cur,v.np);toast("Password changed");openAuth("account");return}
+    if(kind==="password"){await cloud.changePassword(v.cur,v.np);toast("Password changed");acctEdit=false;openAuth("account");return}
     await cloud.changeEmail(v.cur,ne);
     msg.textContent="Check your inbox. We sent a link to "+ne+". Open it to finish changing your email. Until then, keep signing in with your current email.";
     return;
@@ -1598,8 +1602,8 @@ function acctFormEl(kind,page){
   return form;
 }
 /* ---------- sign in / account page (full screen, opened from the welcome screen, the header, or the Journal) ---------- */
-let authEl=null,authMode=null;
-function closeAuth(){if(authEl){authEl.remove();authEl=null}authMode=null}
+let authEl=null,authMode=null,acctEdit=false;
+function closeAuth(){if(authEl){authEl.remove();authEl=null}authMode=null;acctEdit=false}
 function openAuth(mode){
   if(acct.status!=="ready"){toast("Accounts aren’t available right now.");return}
   authMode=mode;paintAuth();
@@ -1611,29 +1615,37 @@ function paintAuth(){
   const T={signin:["Sign in","Welcome back. Sign in to see your saved prayers and verses."],
     signup:["Create your free account","A free account keeps your prayers and saved verses safe, and lets you use them on any phone. It is always free."],
     reset:["Reset your password","Enter your email and a link to choose a new password will be sent to you."],
-    account:["Your account",""],email:["Change your email","We’ll send a link to your new email. Your email changes after you open it."],password:["Change your password",""],delete:["Delete account",""]}[mode];
+    account:[acctEdit?"Edit your account":"Your account",""],email:["Change your email","We’ll send a link to your new email. Your email changes after you open it."],password:["Change your password",""],delete:["Delete account",""]}[mode];
   const kids=[logo,h("h1",{text:T[0]})];
   if(T[1])kids.push(h("p",{class:"wsub",text:T[1]}));
   if(mode==="account"){
     const pr=(acct.user&&acct.user.prof)||{f:"",l:""};
-    const nIn=h("input",{id:"acct-name",type:"text",autocomplete:"given-name",maxlength:"30"});nIn.value=pr.f;
-    const lIn=h("input",{id:"acct-last",type:"text",autocomplete:"family-name",maxlength:"30"});lIn.value=pr.l;
-    const nMsg=h("p",{class:"small",id:"acct-nmsg",role:"status"});
-    const nBtn=h("button",{class:"btn primary",type:"submit"},"Save name");
-    const nameForm=h("form",{class:"namebox",novalidate:true,onsubmit:async ev=>{
-      ev.preventDefault();const o={f:cleanName(nIn.value),l:cleanName(lIn.value)};
-      if(!o.f){nMsg.textContent="Please enter your first name.";return}
-      if(!o.l){nMsg.textContent="Please enter your last name.";return}
-      nBtn.disabled=true;nMsg.textContent="";
-      try{await cloud.setName(o);if(acct.user)acct.user.prof=o;repaintAcct();paintAuth();toast("Name saved")}
-      catch(e){nMsg.textContent=authError(e);nBtn.disabled=false}
-    }},h("div",{class:"label",text:"Your name"}),(!pr.f||!pr.l)?h("p",{class:"small",text:"Add your name so the app can say hi to you."}):null,h("div",{class:"field"},h("label",{for:"acct-name",text:"First name"}),nIn),h("div",{class:"field"},h("label",{for:"acct-last",text:"Last name"}),lIn),nMsg,nBtn);
-    kids.push(h("div",{class:"authbox"},h("p",{class:"small",text:"Signed in as "+(acct.user?acct.user.email:"")}),h("p",{class:"small muted",id:"acct-sync",text:syncText()})),nameForm,
-      h("button",{class:"btn",type:"button",onclick:()=>openAuth("email")},"Change email"),
-      h("button",{class:"btn",type:"button",onclick:()=>openAuth("password")},"Change password"),
-      h("button",{class:"btn",type:"button",onclick:signOutFlow},"Sign out"),
-      h("button",{class:"btn danger",type:"button",onclick:()=>openAuth("delete")},"Delete account"),
-      h("button",{class:"linkbtn",type:"button",onclick:closeAuth},"Close"));
+    if(!acctEdit){
+      const row=(k,v)=>h("div",{class:"arow"},h("div",{class:"ak",text:k}),h("div",{class:"av2",text:v}));
+      const full=[pr.f,pr.l].filter(Boolean).join(" ");
+      kids.push(h("div",{class:"authbox acctrows"},row("Name",full||"Not added yet"),row("Email",acct.user?acct.user.email:""),row("Password","••••••••"),h("p",{class:"small muted",id:"acct-sync",style:"margin-top:8px",text:syncText()})),
+        h("button",{class:"btn primary",type:"button",onclick:()=>{acctEdit=true;paintAuth()}},"Edit account"),
+        h("button",{class:"btn",type:"button",onclick:signOutFlow},"Sign out"),
+        h("button",{class:"linkbtn",type:"button",onclick:closeAuth},"Close"));
+    }else{
+      const nIn=h("input",{id:"acct-name",type:"text",autocomplete:"given-name",maxlength:"30"});nIn.value=pr.f;
+      const lIn=h("input",{id:"acct-last",type:"text",autocomplete:"family-name",maxlength:"30"});lIn.value=pr.l;
+      const nMsg=h("p",{class:"small",id:"acct-nmsg",role:"status"});
+      const nBtn=h("button",{class:"btn primary",type:"submit"},"Save name");
+      const nameForm=h("form",{class:"namebox",novalidate:true,onsubmit:async ev=>{
+        ev.preventDefault();const o={f:cleanName(nIn.value),l:cleanName(lIn.value)};
+        if(!o.f){nMsg.textContent="Please enter your first name.";return}
+        if(!o.l){nMsg.textContent="Please enter your last name.";return}
+        nBtn.disabled=true;nMsg.textContent="";
+        try{await cloud.setName(o);if(acct.user)acct.user.prof=o;acctEdit=false;repaintAcct();paintAuth();toast("Name saved")}
+        catch(e){nMsg.textContent=authError(e);nBtn.disabled=false}
+      }},h("div",{class:"label",text:"Your name"}),h("div",{class:"field"},h("label",{for:"acct-name",text:"First name"}),nIn),h("div",{class:"field"},h("label",{for:"acct-last",text:"Last name"}),lIn),nMsg,nBtn);
+      kids.push(nameForm,
+        h("button",{class:"btn",type:"button",onclick:()=>openAuth("email")},"Change email"),
+        h("button",{class:"btn",type:"button",onclick:()=>openAuth("password")},"Change password"),
+        h("button",{class:"btn danger",type:"button",onclick:()=>openAuth("delete")},"Delete account"),
+        h("button",{class:"linkbtn",type:"button",onclick:()=>{acctEdit=false;paintAuth()}},"Done"));
+    }
   }else{
     kids.push(h("div",{class:"authform"},acctFormEl(mode,true)));
     if(mode==="signin")kids.push(h("button",{class:"linkbtn",type:"button",onclick:()=>openAuth("signup")},"New here? Create a free account"));
