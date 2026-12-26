@@ -210,6 +210,14 @@ main{flex:1;min-height:0;position:relative}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:999px;padding:4px}
 .seg button{border:0;background:none;border-radius:999px;padding:8px;font-weight:600;color:var(--muted);min-height:40px}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.seg3{grid-template-columns:repeat(3,1fr)}
+.subseg{margin:2px 0 4px}
+.ptag{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.seg3 button{font-size:.88rem;padding:8px 4px}
+.tbox{background:#f6efdd;border:1px solid #e3d7b6;border-radius:12px;padding:10px 12px;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tbox .tl{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.chk{display:flex;gap:10px;align-items:center;font-size:.96rem}
+.chk input{width:20px;height:20px;flex:none}
 .entry .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
 .entry .body{white-space:pre-wrap;overflow-wrap:anywhere}
 .entry h3{font-family:var(--display);font-size:1.2rem;font-weight:500;margin-bottom:4px}
@@ -852,30 +860,39 @@ function renderFind(topic){
 }
 
 /* ---------- JOURNAL ---------- */
-let jMode="prayers",jDraft=null,jEditId=null;
+let jMode="prayers",jDraft=null,jEditId=null,jAnsId=null,jFilter="all";
+function kindOf(e){return e.type==="request"||e.type==="general"?e.type:(e.answered?"request":"general")}
 function fmtDate(ts){const d=new Date(ts);return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})+" · "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}
 function persistJournal(){store.set("dn.journal.v1",journal)}
 function renderJournal(){
   const host=$("#journal-body");
   if(jDraft){renderComposer(host);return}
-  const seg=h("div",{class:"seg",role:"group","aria-label":"Journal sections"},
+  if(jAnsId){renderAnswered(host);return}
+  const seg=h("div",{class:"seg seg3",role:"group","aria-label":"Journal sections"},
     h("button",{type:"button","aria-pressed":String(jMode==="prayers"),onclick:()=>{jMode="prayers";renderJournal()}},"My prayers"),
-    h("button",{type:"button","aria-pressed":String(jMode==="verses"),onclick:()=>{jMode="verses";renderJournal()}},"Saved verses"));
+    h("button",{type:"button","aria-pressed":String(jMode==="verses"),onclick:()=>{jMode="verses";renderJournal()}},"Saved verses"),
+    h("button",{type:"button","aria-pressed":String(jMode==="testimonies"),onclick:()=>{jMode="testimonies";renderJournal()}},"Testimonies"));
   const head=[h("div",{class:"h2",text:"Journal"}),acctCard(),seg];
   if(jMode==="prayers"){
-    const list=journal.slice().sort((a,b)=>b.ts-a.ts);
-    fill(host,head,
-      h("div",{class:"row"},h("button",{class:"btn primary",type:"button",onclick:()=>{jDraft={title:"",text:"",verse:null};jEditId=null;renderJournal()}},"New prayer"),
-        list.length?h("button",{class:"btn",type:"button",onclick:()=>copyText(list.map(e=>fmtDate(e.ts)+(e.answered?" (answered)":"")+"\n"+(e.title?e.title+"\n":"")+e.text+(e.verse?"\n— "+labelOf(parseRef(e.verse)):"")).join("\n\n———\n\n"))},"Copy all"):null),
-      list.length?list.map(entryCard):h("div",{class:"card stack"},h("p",{text:"Your prayers will show up here. Write what you are thankful for, what you are asking for, or just how your day went with God."}),h("p",{class:"muted small",text:"Answered prayers can be marked, so you can look back and see what God has done."})),
+    const all=journal.slice().sort((a,b)=>b.ts-a.ts);
+    const list=jFilter==="all"?all:all.filter(e=>kindOf(e)===jFilter);
+    const fbtn=(k,t)=>h("button",{type:"button","aria-pressed":String(jFilter===k),onclick:()=>{jFilter=k;renderJournal()}},t);
+    const sub=h("div",{class:"seg seg3 subseg",role:"group","aria-label":"Show"},fbtn("all","All"),fbtn("general","General"),fbtn("request","Requests"));
+    fill(host,head,all.length?sub:null,
+      h("div",{class:"row"},h("button",{class:"btn primary",type:"button",onclick:()=>{jDraft={title:"",text:"",verse:null,type:jFilter==="request"?"request":"general"};jEditId=null;renderJournal()}},"New prayer"),
+        list.length?h("button",{class:"btn",type:"button",onclick:()=>copyText(list.map(e=>fmtDate(e.ts)+(e.answered?" (answered"+(e.ans?" "+fmtDay(e.ans):"")+")":"")+"\n"+(e.title?e.title+"\n":"")+e.text+(e.verse?"\n— "+labelOf(parseRef(e.verse)):"")+(e.answered&&e.testimony?"\nTestimony: "+e.testimony:"")).join("\n\n———\n\n"))},"Copy all"):null),
+      list.length?list.map(entryCard):all.length?h("div",{class:"card stack"},h("p",{text:jFilter==="request"?"No prayer requests yet. Tap New prayer and choose Prayer request.":"No general prayers yet. Tap New prayer and choose General prayer."})):h("div",{class:"card stack"},h("p",{text:"Your prayers will show up here. Write what you are thankful for, what you are asking for, or just how your day went with God."}),h("p",{class:"muted small",text:"Answered prayers can be marked, so you can look back and see what God has done."})),
       h("p",{class:"small muted",text:acct.user?"Your journal is saved to your account, so it stays safe even if you clear your browser data. You can still copy a backup code below.":"Everything here is saved only on this device and browser. If you clear your browser data it will be gone, so copy a backup code now and then."}),
       backupCard());
+  }else if(jMode==="testimonies"){
+    renderTestimonies(host,head);
   }else{
     if(saved.length&&needBible(host,()=>{if(route==="journal")renderJournal()}))return;
     fill(host,head,
       saved.length?saved.map(s=>{const ps=passage(s.ref);if(!ps)return null;return h("div",{class:"card stack"},
         h("div",{class:"vcard"},h("div",{class:"vt",text:"“"+ps.text+"”"}),h("div",{class:"vr",text:ps.label+" ("+(ps.tr||"KJV")+")"})),
         h("div",{class:"row"},h("button",{class:"btn",type:"button",onclick:()=>copyText(quoted(ps))},"Copy"),
+          h("button",{class:"btn",type:"button",onclick:()=>shareOut(quoted(ps)+"\n\nShared from Draw Near\n"+SITE_URL)},"Share"),
           h("button",{class:"btn",type:"button",onclick:()=>openBible(ps.book,ps.ch,ps.v1)},"Read more"),
           h("button",{class:"btn",type:"button",onclick:()=>startPrayer({title:"",text:"",verse:ps.ref})},"Pray"),
           h("button",{class:"btn danger",type:"button",onclick:()=>{toggleSave(ps.ref);renderJournal()}},"Remove")))})
@@ -885,17 +902,124 @@ function renderJournal(){
 function entryCard(e){
   const p=e.verse?parseRef(e.verse):null;
   return h("div",{class:"card entry"},
-    h("div",{class:"meta"},h("span",{class:"small muted",text:fmtDate(e.ts)}),e.answered?h("span",{class:"badge",text:"Answered"}):null),
+    h("div",{class:"meta"},h("span",{class:"small muted",text:fmtDate(e.ts)}),e.answered?h("span",{class:"badge",text:"Answered"+(e.ans?" · "+fmtDay(e.ans):"")}):null),
+    h("div",{class:"ptag",text:kindOf(e)==="request"?"Prayer request":"General prayer"}),
     e.title?h("h3",{text:e.title}):null,
     e.text?h("div",{class:"body",text:e.text}):null,
     p?h("div",{style:"margin-top:8px"},h("span",{class:"vchip"},labelOf(p))):null,
+    e.answered&&e.testimony?h("div",{class:"tbox"},h("div",{class:"tl",text:"My testimony"}),e.testimony):null,
     h("div",{class:"row",style:"margin-top:12px"},
-      h("button",{class:"btn",type:"button",onclick:()=>{e.answered=!e.answered;persistJournal();renderJournal()}},e.answered?"Mark not answered":"Mark answered"),
-      h("button",{class:"btn",type:"button",onclick:()=>{jEditId=e.id;jDraft={title:e.title||"",text:e.text||"",verse:e.verse||null};renderJournal()}},"Edit"),
+      (kindOf(e)==="request")?h("button",{class:"btn",type:"button",onclick:()=>{jAnsId=e.id;renderJournal()}},e.answered?"Answer and testimony":"Mark answered"):null,
+      h("button",{class:"btn",type:"button",onclick:()=>shareBox(e)},"Share"),
+      h("button",{class:"btn",type:"button",onclick:()=>{jEditId=e.id;jDraft={title:e.title||"",text:e.text||"",verse:e.verse||null,type:kindOf(e)};renderJournal()}},"Edit"),
       h("button",{class:"btn danger",type:"button",onclick:async()=>{if(await confirmBox("Delete this prayer? This can’t be undone.","Delete")){journal=journal.filter(x=>x.id!==e.id);persistJournal();renderJournal()}}},"Delete")));
+}
+
+const SITE_URL="https://bethanyswebstudio.github.io/draw-near/";
+const pad2=n=>String(n).padStart(2,"0");
+function fmtDay(ts){return new Date(ts).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}
+function dayVal(ts){const d=new Date(ts);return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate())}
+function parseDay(v){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");if(!m)return null;return new Date(+m[1],+m[2]-1,+m[3],12,0,0).getTime()}
+function prayerText(e,o){
+  o=o||{date:true,testi:true};
+  const top=[];
+  if(kindOf(e)==="request")top.push("Prayer request");
+  if(e.title)top.push(e.title);
+  if(e.text)top.push(e.text);
+  const p=e.verse?parseRef(e.verse):null;
+  if(p)top.push("— "+labelOf(p));
+  const parts=[top.join("\n")];
+  const st=[];
+  if(o.date)st.push("Prayed: "+fmtDay(e.ts));
+  if(e.answered)st.push("Answered ✓"+(o.date&&e.ans?" "+fmtDay(e.ans):""));
+  if(st.length)parts.push(st.join("\n"));
+  if(o.testi&&e.testimony)parts.push("Testimony: "+e.testimony);
+  parts.push("Shared from Draw Near\n"+SITE_URL);
+  return parts.join("\n\n");
+}
+async function shareOut(text,done){
+  if(navigator.share){
+    try{await navigator.share({text});if(done)done();return}
+    catch(err){if(err&&err.name==="AbortError")return}
+  }
+  await copyText(text);if(done)done();
+}
+function shareBox(e){
+  const st={date:true,testi:true};
+  const ta=h("textarea",{rows:"9",style:"width:100%","aria-label":"Message to share"});
+  const paint=()=>{ta.value=prayerText(e,st)};
+  const chk=(label,key)=>{const i=h("input",{type:"checkbox"});i.checked=true;i.addEventListener("change",()=>{st[key]=i.checked;paint()});return h("label",{class:"chk"},i,label)};
+  const close=()=>scrim.remove();
+  const kids=[h("div",{class:"h2",text:"Share this prayer",style:"margin:0"}),
+    h("p",{class:"small muted",text:"This is what will be sent. You can change the words before you share."}),
+    chk("Include the dates","date")];
+  if(e.testimony)kids.push(chk("Include my testimony","testi"));
+  kids.push(ta,h("div",{class:"row"},
+    navigator.share?h("button",{class:"btn primary",type:"button",onclick:()=>shareOut(ta.value,close)},"Share"):null,
+    h("button",{class:navigator.share?"btn":"btn primary",type:"button",onclick:async()=>{await copyText(ta.value);close()}},"Copy"),
+    h("button",{class:"btn",type:"button",onclick:close},"Cancel")));
+  const scrim=h("div",{class:"scrim",role:"dialog","aria-modal":"true","aria-label":"Share this prayer"},h("div",{class:"modal"},kids));
+  paint();
+  (authEl||$("#main")).append(scrim);
+}
+function renderAnswered(host){
+  const e=journal.find(x=>x.id===jAnsId);
+  if(!e){jAnsId=null;renderJournal();return}
+  const today=dayVal(Date.now());
+  const date=h("input",{id:"j-adate",type:"date",max:today});date.value=e.ans?dayVal(e.ans):today;
+  const testi=h("textarea",{id:"j-testi",rows:"8",placeholder:"Tell how God answered this prayer…"});testi.value=e.testimony||"";
+  const close=()=>{jAnsId=null;renderJournal()};
+  const snippet=(e.title||e.text||"").slice(0,140)+((e.title||e.text||"").length>140?"…":"");
+  const kids=[
+    h("div",{class:"h2",text:e.answered?"Answer and testimony":"Mark as answered"}),
+    h("div",{class:"card"},h("div",{class:"small muted",text:"Your prayer, "+fmtDay(e.ts)}),h("div",{text:snippet,style:"margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere"})),
+    h("div",{class:"field"},h("label",{for:"j-adate",text:"When was it answered?"}),date,h("p",{class:"small muted",text:"It starts as today. Change it if you forgot to log it when it happened."})),
+    h("div",{class:"field"},h("label",{for:"j-testi",text:"Your testimony (optional)"}),testi,h("p",{class:"small muted",text:"Write how God answered it, so you can look back and remember."})),
+    h("div",{class:"row"},
+      h("button",{class:"btn primary",type:"button",onclick:()=>{
+        let ts=parseDay(date.value);
+        if(ts===null)ts=parseDay(today);
+        if(date.value>today){toast("That date is in the future");return}
+        e.answered=true;e.ans=ts;e.testimony=testi.value.replace(/\s+$/,"");
+        persistJournal();toast("Saved");close();
+      }},e.answered?"Save":"Mark answered"),
+      h("button",{class:"btn",type:"button",onclick:close},"Cancel"))];
+  if(e.answered)kids.push(h("button",{class:"btn danger",type:"button",onclick:async()=>{
+    const msg=e.testimony?"Mark this prayer as not answered? Your testimony for it will be removed.":"Mark this prayer as not answered?";
+    if(await confirmBox(msg,"Mark not answered")){e.answered=false;e.ans=null;e.testimony="";persistJournal();close()}
+  }},"Mark not answered"));
+  host.replaceChildren(...kids);
+  setTimeout(()=>{if(!e.answered)date.focus({preventScroll:true})},50);
+}
+function renderTestimonies(host,head){
+  const list=journal.filter(e=>e.answered).sort((a,b)=>(b.ans||b.ts)-(a.ans||a.ts));
+  fill(host,head,
+    h("p",{class:"small muted",text:"When God answers a prayer, write down how. It’s optional, and it’s a good way to remember what He has done."}),
+    list.length?list.map(e=>{
+      const base=(e.title||e.text||"");
+      return h("div",{class:"card entry"},
+        h("div",{class:"meta"},h("span",{class:"small muted",text:"Prayed "+fmtDay(e.ts)}),h("span",{class:"badge",text:"Answered"+(e.ans?" · "+fmtDay(e.ans):"")})),
+        h("h3",{text:base.slice(0,80)+(base.length>80?"…":"")}),
+        e.testimony?h("div",{class:"tbox"},h("div",{class:"tl",text:"My testimony"}),e.testimony):h("p",{class:"small muted",text:"No testimony written yet."}),
+        h("div",{class:"row",style:"margin-top:12px"},
+          h("button",{class:"btn primary",type:"button",onclick:()=>{jAnsId=e.id;renderJournal()}},e.testimony?"Edit testimony":"Write testimony"),
+          h("button",{class:"btn",type:"button",onclick:()=>shareBox(e)},"Share")));
+    }):h("div",{class:"card stack"},h("p",{text:"Answered prayers will show up here."}),h("p",{class:"muted small",text:"In My prayers, tap Mark answered on a prayer. You can pick the date and write how God answered it."})));
 }
 function renderComposer(host){
   const d=jDraft;
+  if(d.type!=="request"&&d.type!=="general")d.type=jFilter==="request"?"request":"general";
+  const typeHost=h("div",{class:"field"});
+  const locked=!!(jEditId&&(journal.find(y=>y.id===jEditId)||{}).answered);
+  if(locked)d.type="request";
+  const paintType=()=>{
+    if(locked){typeHost.replaceChildren(h("div",{class:"label",text:"Kind of prayer"}),h("p",{class:"small",text:"Prayer request (answered)"}));return}
+    const tb=(k,t)=>h("button",{type:"button","aria-pressed":String(d.type===k),onclick:()=>{d.type=k;paintType()}},t);
+    typeHost.replaceChildren(h("div",{class:"label",text:"What kind of prayer is this?"}),
+      h("div",{class:"seg",role:"group","aria-label":"Kind of prayer"},tb("general","General prayer"),tb("request","Prayer request")),
+      h("p",{class:"small muted",text:d.type==="request"?"Something specific you are asking God for. You can mark it answered later and write your testimony.":"Thanks, worship, or just talking with God about your day."}));
+  };
+  paintType();
   const chipHost=h("div");
   const paintChip=()=>{chipHost.replaceChildren();if(d.verse){const p=parseRef(d.verse);chipHost.append(h("span",{class:"vchip"},labelOf(p),h("button",{type:"button","aria-label":"Remove verse",onclick:()=>{d.verse=null;paintChip()}},"✕")))}};
   paintChip();
@@ -904,6 +1028,7 @@ function renderComposer(host){
   const close=()=>{jDraft=null;jEditId=null;renderJournal()};
   host.replaceChildren(
     h("div",{class:"h2",text:jEditId?"Edit prayer":"New prayer"}),
+    typeHost,
     h("div",{class:"field"},h("label",{for:"j-title",text:"Title (optional)"}),title),
     chipHost,
     h("div",{class:"field"},h("label",{for:"j-text",text:"Your prayer"}),text),
@@ -911,8 +1036,8 @@ function renderComposer(host){
       h("button",{class:"btn primary",type:"button",onclick:()=>{
         const t=title.value.trim(),x=text.value.trim();
         if(!t&&!x){toast("Write something first");return}
-        if(jEditId){const e=journal.find(y=>y.id===jEditId);if(e){e.title=t;e.text=text.value.replace(/\s+$/,"");e.verse=d.verse}}
-        else journal.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),title:t,text:text.value.replace(/\s+$/,""),verse:d.verse,answered:false});
+        if(jEditId){const e=journal.find(y=>y.id===jEditId);if(e){e.title=t;e.text=text.value.replace(/\s+$/,"");e.verse=d.verse;e.type=d.type}}
+        else journal.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),title:t,text:text.value.replace(/\s+$/,""),verse:d.verse,answered:false,type:d.type});
         persistJournal();toast("Saved");close();
       }},"Save prayer"),
       h("button",{class:"btn",type:"button",onclick:close},"Cancel")));
@@ -1406,7 +1531,7 @@ function sanitizeData(d){
   const out={journal:[],saved:[]};
   if(!d)return out;
   for(const e of Array.isArray(d.journal)?d.journal:[]){
-    if(e&&typeof e.id==="string"&&typeof e.ts==="number")out.journal.push({id:e.id.slice(0,40),ts:e.ts,title:String(e.title||"").slice(0,200),text:String(e.text||"").slice(0,20000),verse:typeof e.verse==="string"&&parseRef(e.verse)?e.verse:null,answered:!!e.answered});
+    if(e&&typeof e.id==="string"&&typeof e.ts==="number")out.journal.push({id:e.id.slice(0,40),ts:e.ts,title:String(e.title||"").slice(0,200),text:String(e.text||"").slice(0,20000),verse:typeof e.verse==="string"&&parseRef(e.verse)?e.verse:null,answered:!!e.answered,type:(e.type==="request"||e.type==="general")?e.type:(e.answered?"request":"general"),ans:typeof e.ans==="number"?e.ans:null,testimony:String(e.testimony||"").slice(0,20000)});
   }
   for(const x of Array.isArray(d.saved)?d.saved:[]){
     if(x&&typeof x.ref==="string"&&parseRef(x.ref))out.saved.push({ref:x.ref,ts:+x.ts||Date.now()});
