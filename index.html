@@ -256,6 +256,18 @@ main{flex:1;min-height:0;position:relative}
 .b-bar .row+.row{flex-wrap:wrap;gap:6px}
 @media(max-width:380px){.b-bar .row+.row{gap:4px}.b-bar .row+.row .btn{padding:6px 6px;font-size:.88rem}}
 .read.words .hint{margin-top:10px}
+.b-bar .row.bsr{flex-wrap:nowrap;gap:6px}
+.bsr input{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 12px;font-size:1rem}
+.bsr input::placeholder{font-size:.85rem}
+.b-bar .row.bsr .btn{flex:0 0 auto;white-space:nowrap;padding:8px 14px;font-size:.92rem}
+.bsr .sico{display:none;width:18px;height:18px;vertical-align:middle}
+.bsr.ico .stxt{display:none}
+.bsr.ico .sico{display:block}
+.b-bar .row.bsr.ico #b-go{padding:8px 12px}
+@media(max-width:380px){.b-bar .row.bsr .btn{padding:8px 11px;font-size:.88rem}.b-bar .row.bsr.ico #b-go{padding:8px 11px}}
+.b-tip{background:var(--soft);border-radius:10px;padding:6px 10px;font-size:.8rem;line-height:1.35}
+.b-tip[hidden]{display:none}
+.b-tip b{color:var(--accent)}
 .w{cursor:pointer;border-radius:4px}
 .w.on{background:#b4d9bd;box-shadow:0 0 0 2px #b4d9bd}
 .ws-back{position:fixed;inset:0;z-index:70;background:rgba(20,40,25,.45);display:flex;align-items:flex-end;justify-content:center}
@@ -331,9 +343,14 @@ main{flex:1;min-height:0;position:relative}
     <span style="flex:1"></span>
     <button class="btn" id="b-smaller" type="button" aria-label="Smaller text">A−</button>
     <button class="btn" id="b-bigger" type="button" aria-label="Larger text">A+</button>
-    <button class="btn" id="b-words" type="button" aria-pressed="false">Words</button>
-    <button class="btn" id="b-search-btn" type="button" aria-pressed="false">Search</button>
   </div>
+  <form class="row bsr" id="b-srch" role="search">
+    <label for="b-q" style="position:absolute;left:-9999px">Search the Bible</label>
+    <input id="b-q" type="search" placeholder="Search or John 3:16" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+    <button class="btn primary" id="b-go" type="submit" aria-label="Search"><span class="stxt">Search</span><svg class="sico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.6 15.6L21 21"/></svg></button>
+    <button class="btn" id="b-words" type="button" aria-pressed="false">Word Study</button>
+  </form>
+  <p class="b-tip" id="b-tip" hidden><b>Word Study is on.</b> Tap any word to look up the original Hebrew, Greek or Aramaic.</p>
 </div>
 <div id="b-area"></div>
 <div class="sel-bar" id="sel-bar" hidden>
@@ -1092,8 +1109,8 @@ function renderBible(){
   const cs=$("#b-ch");cs.replaceChildren();
   book.c.forEach((_,i)=>cs.append(h("option",{value:i+1,text:"Ch. "+(i+1)})));
   cs.value=B.ch;
-  $("#b-search-btn").setAttribute("aria-pressed",String(B.searching));
   if(B.searching){renderSearch();return}
+  const prev=B.restore||readAnchor();B.restore=null;
   store.set("dn.read.v1",{bk:B.bk,ch:B.ch});
   const verses=TXT()[B.bk].c[B.ch-1];
   const p=h("p");
@@ -1108,11 +1125,26 @@ function renderBible(){
     }
     p.append(s);
   });
-  $("#b-words").setAttribute("aria-pressed",String(B.words));
-  area.replaceChildren(...[trSwitch(),wsTip(),h("div",{class:"read"+(B.words?" words":"")},h("h2",{text:(book.n==="Psalms"?"Psalm":book.n)+" "+B.ch}),p,h("p",{class:"hint",text:B.words?"Tap any word to see the Hebrew, Aramaic or Greek behind it. Turn off Words to select whole verses. King James Version.":"Tap a verse to select it, then copy it, save it, or write a prayer. Tap Words to study the original Hebrew and Greek. "+(TR==="BSB"?"Berean Standard Bible, public domain. Word study uses the King James Version.":"King James Version.")}),B.words?h("p",{class:"hint",text:"Word study data: Open Scriptures (Hebrew text, tags and Brown-Driver-Briggs entries CC BY 4.0, Strong's definitions CC BY-SA), the public domain Byzantine Greek text, and Dodson's public domain Greek lexicon."}):null)].filter(Boolean));
-  area.scrollTop=0;
+  $("#b-words").setAttribute("aria-pressed",String(B.words));$("#b-tip").hidden=!B.words;
+  area.replaceChildren(...[trSwitch(),wsTip(),h("div",{class:"read"+(B.words?" words":"")},h("h2",{text:(book.n==="Psalms"?"Psalm":book.n)+" "+B.ch}),p,h("p",{class:"hint",text:B.words?"Tap Word Study again to go back to selecting whole verses. King James Version.":"Tap a verse to select it, then copy it, save it, or write a prayer. Tap Word Study to look up the original Hebrew, Aramaic and Greek. "+(TR==="BSB"?"Berean Standard Bible, public domain. Word study uses the King James Version.":"King James Version.")}),B.words?h("p",{class:"hint",text:"Word study data: Open Scriptures (Hebrew text, tags and Brown-Driver-Briggs entries CC BY 4.0, Strong's definitions CC BY-SA), the public domain Byzantine Greek text, and Dodson's public domain Greek lexicon."}):null)].filter(Boolean));
+  area.scrollTop=0;area.dataset.k=B.bk+":"+B.ch;
   if(B.hl){const el=area.querySelector('[data-v="'+B.hl+'"]');if(el)el.scrollIntoView({block:"center"});B.hl=null}
+  else if(prev&&prev.k===area.dataset.k){
+    const el=area.querySelector('.v[data-v="'+prev.v+'"]');
+    if(el)area.scrollTop+=el.getBoundingClientRect().top-area.getBoundingClientRect().top-prev.off;
+  }
   updateSel();
+}
+/* keeps the reader's place: which verse is at the top of the screen, and how far down */
+function readAnchor(){
+  const area=$("#b-area");
+  if(area.dataset.k!==B.bk+":"+B.ch||!area.clientHeight)return null;
+  const top=area.getBoundingClientRect().top;
+  for(const el of area.querySelectorAll(".v")){
+    const r=el.getBoundingClientRect();
+    if(r.bottom>top+4)return{k:area.dataset.k,v:el.dataset.v,off:r.top-top};
+  }
+  return null;
 }
 function toggleVerse(n,el){if(B.sel.has(n)){B.sel.delete(n);el.classList.remove("sel")}else{B.sel.add(n);el.classList.add("sel")}updateSel()}
 function selRanges(){
@@ -1146,7 +1178,26 @@ function applyFs(){document.documentElement.style.setProperty("--fs",fs)}
 applyFs();
 $("#b-smaller").addEventListener("click",()=>{fs=Math.max(.85,+(fs-.1).toFixed(2));store.set("dn.fs.v1",fs);applyFs()});
 $("#b-bigger").addEventListener("click",()=>{fs=Math.min(1.7,+(fs+.1).toFixed(2));store.set("dn.fs.v1",fs);applyFs()});
-$("#b-search-btn").addEventListener("click",()=>{B.searching=!B.searching;B.sel.clear();renderBible()});
+$("#b-srch").addEventListener("submit",e=>{
+  e.preventDefault();
+  const bq=$("#b-q"),q=bq.value.trim();
+  if(q.length<2){toast("Type a word, or a reference like John 3:16");bq.focus();return}
+  if(!BIBLE){toast("The Bible is still loading. Try again in a moment.");return}
+  if(!B.searching){B.back=readAnchor();B.searching=true}
+  B.sel.clear();closeWord();runSearch(q);
+  $("#b-area").scrollTop=0;bq.blur();
+});
+/* the Search button shows a magnifying glass when the word "Search" would not leave room to type */
+const bsrEl=$("#b-srch");
+function fitSearch(){
+  if(!bsrEl.offsetWidth)return;
+  bsrEl.classList.remove("ico");
+  const q=$("#b-q");
+  if(q.offsetWidth<150)bsrEl.classList.add("ico");
+  q.placeholder=q.offsetWidth>=165?"Search or John 3:16":"Search the Bible";
+}
+if(window.ResizeObserver)new ResizeObserver(fitSearch).observe(bsrEl);
+addEventListener("resize",fitSearch);
 /* ---------- BIBLE VERSION: KJV (built in) or BSB (data/bsb.json, loaded when first chosen) ---------- */
 let BSB=null,TR="KJV",trLoading=null;
 const TR_NAME={KJV:"King James Version",BSB:"Berean Standard Bible"};
@@ -1197,7 +1248,7 @@ function wsTip(){
   const done=()=>store.set("dn.wstip.v1",true);
   return h("div",{class:"wstip"},
     h("b",{text:"NEW: STUDY THE ORIGINAL WORDS"}),
-    h("p",{text:"Tap Words at the top, then tap any word to see the Hebrew, Aramaic or Greek it was written in, and what it means."}),
+    h("p",{text:"Tap Word Study at the top, then tap any word to see the Hebrew, Aramaic or Greek it was written in, and what it means."}),
     h("div",{class:"row"},
       h("button",{class:"btn primary",type:"button",text:"Try it",onclick:()=>{done();needKJV();B.words=true;B.sel.clear();renderBible()}}),
       h("button",{class:"btn",type:"button",text:"Got it",onclick:()=>{done();renderBible()}})));
@@ -1415,7 +1466,7 @@ async function openWord(word,verse,el){
 $("#ws-x").addEventListener("click",closeWord);
 $("#ws").addEventListener("click",e=>{if(e.target.id==="ws")closeWord()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeWord()});
-$("#b-words").addEventListener("click",()=>{if(!B.words)needKJV();B.words=!B.words;B.sel.clear();B.searching=false;closeWord();renderBible()});
+$("#b-words").addEventListener("click",()=>{if(B.searching)B.restore=B.back;if(!B.words)needKJV();B.words=!B.words;B.sel.clear();B.searching=false;closeWord();renderBible()});
 
 
 function findBookByQuery(q){
@@ -1442,10 +1493,10 @@ function runSearch(q){
   renderSearch();
 }
 function renderSearch(){
-  const area=$("#b-area");$("#sel-bar").hidden=true;
-  const input=h("input",{id:"b-q",type:"search",placeholder:"Search words, or go to John 3:16",autocomplete:"off"});input.value=B.q||"";
-  const form=h("form",{class:"srch",onsubmit:e=>{e.preventDefault();const q=input.value.trim();if(q.length>1)runSearch(q)}},
-    h("label",{for:"b-q",style:"position:absolute;left:-9999px"},"Search the Bible"),input,h("button",{class:"btn primary",type:"submit"},"Go"));
+  const area=$("#b-area");$("#sel-bar").hidden=true;delete area.dataset.k;
+  const bq=$("#b-q");if(B.q&&bq.value.trim()!==B.q)bq.value=B.q;
+  const here=(BIBLE[B.bk].n==="Psalms"?"Psalm":BIBLE[B.bk].n)+" "+B.ch;
+  const form=h("div",null,h("button",{class:"btn",type:"button",onclick:()=>{B.searching=false;B.restore=B.back;renderBible()}},"← Back to "+here));
   const out=h("div",{style:"margin-top:8px"});
   if(B.jump){
     const bk=BIBLE[B.jump.bk];
@@ -1463,9 +1514,8 @@ function renderSearch(){
       });
       if(B.results.length>B.shown)out.append(h("button",{class:"btn",type:"button",style:"margin-top:12px",onclick:()=>{B.shown+=40;renderSearch()}},"Show more"));
     }
-  }else out.append(h("p",{class:"muted",style:"margin-top:10px",text:"Type a word or phrase like “peace” or “the Lord is my shepherd”, or a reference like Romans 8:28."}));
-  area.replaceChildren(form,trSwitch(),out);
-  if(!B.q)input.focus();
+  }else out.append(h("p",{class:"muted",style:"margin-top:10px",text:"Type a word or phrase like “peace” or “the Lord is my shepherd” in the box above, or a reference like Romans 8:28."}));
+  area.replaceChildren(form,h("div",{style:"margin-top:10px"},trSwitch()),out);
 }
 
 /* ---------- optional donation card ----------
